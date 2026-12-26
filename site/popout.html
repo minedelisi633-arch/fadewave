@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0713" />
+  <title>FadeWave — Açılır Oynatıcı</title>
+  <link rel="icon" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    /* tema geçişini beklemeden uygula (FOUC önleme) */
+    try {
+      var t = JSON.parse(localStorage.getItem('fw.theme') || 'null');
+      if (typeof t === 'string' && t) document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  </script>
+  <style>
+    html, body { height: 100%; }
+    body.popout-body {
+      margin: 0; padding: 12px 14px;
+      display: flex; flex-direction: column; justify-content: center; gap: 10px;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font); overflow: hidden;
+      /* style.css artık kendi sıfırlamasını taşıyor (line-height 1.5);
+         açılır pencere kendi sıkı satır aralığını korur. */
+      line-height: normal;
+      -webkit-user-select: none; user-select: none;
+    }
+    .po-card { display: flex; flex-direction: column; gap: 9px; min-width: 0; flex: 1; min-height: 0; }
+    .po-top { display: flex; align-items: center; gap: 10px; min-width: 0; flex: none; }
+    .po-art {
+      width: 52px; height: 52px; border-radius: 10px; overflow: hidden; flex: none;
+      background: var(--surface-3); display: flex; align-items: center; justify-content: center;
+    }
+    .po-art img { width: 100%; height: 100%; object-fit: cover; }
+    .po-art svg { width: 20px; height: 20px; color: var(--muted); }
+    .po-meta { min-width: 0; flex: 1; }
+    .po-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .po-artist { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* düğmeler dar pencerede taşmasın: gerekirse ikinci sıraya insin */
+    .po-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; flex-wrap: wrap; row-gap: 8px; }
+    .po-controls .po-btn { flex: 0 1 auto; }
+    .po-controls .po-btn.is-active { border-color: var(--accent); color: var(--accent); }
+    .po-btn {
+      height: 36px; min-width: 42px; padding: 0 11px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      border-radius: 9px; cursor: pointer; font: inherit; font-size: 12px;
+      transition: border-color .15s, color .15s, background .15s;
+    }
+    .po-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .po-btn:disabled { opacity: .4; cursor: default; }
+    .po-btn svg { width: 17px; height: 17px; }
+    .po-pin-label { font-size: 11.5px; line-height: 1; white-space: nowrap; }
+    body.is-pip .po-pin-label { display: none; }   /* 380px PiP'te yer kalsın */
+    #po-play { min-width: 58px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #0a0713); }
+    #po-play:hover { color: var(--accent-ink, #0a0713); filter: brightness(1.08); }
+    #po-play:disabled { filter: none; }
+    .po-offline {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      padding: 6px 10px; font-size: 11.5px; text-align: center;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      border-top: 1px solid var(--border); color: var(--muted);
+    }
+    .po-offline[hidden] { display: none; }
+
+    /* --- senkronize söz paneli --- */
+    .po-lyrics {
+      position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column;
+      border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); overflow: hidden;
+    }
+    .po-ly-lines {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 12px 8px;
+      scroll-behavior: smooth; overscroll-behavior: contain;
+    }
+    .po-lyric {
+      font-size: 13.5px; line-height: 1.5; color: var(--muted);
+      padding: 3px 8px; border-radius: 8px; transition: color .18s, background .18s, opacity .18s;
+    }
+    .po-lyric.is-plain { white-space: pre-wrap; }
+    .po-lyric.is-past { opacity: .45; }
+    .po-lyric.is-active { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+    .po-lyric.is-seekable { cursor: pointer; }
+    .po-lyric.is-seekable:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+    .po-ly-hint { font-size: 12.5px; color: var(--muted); text-align: center; margin: 16px 8px; line-height: 1.5; }
+    .po-ly-follow {
+      position: absolute; right: 8px; bottom: 8px; height: 28px; padding: 0 10px;
+      border: 1px solid var(--accent); background: var(--surface); color: var(--accent);
+      border-radius: 99px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .po-ly-follow[hidden] { display: none; }
+    /* --- “her zaman üstte” yönergesi --- */
+    .po-topnote {
+      flex: none; font-size: 11.5px; line-height: 1.5; color: var(--muted);
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .po-topnote[hidden] { display: none; }
+    .po-topnote b { color: var(--text); }
+  </style>
+</head>
+<body class="popout-body">
+  <div class="po-card">
+    <div class="po-top">
+      <div class="po-art" id="po-art"><i data-lucide="music-2"></i></div>
+      <div class="po-meta">
+        <div class="po-title" id="po-title">Çalan parça yok</div>
+        <div class="po-artist" id="po-artist">Ana pencere bekleniyor…</div>
+      </div>
+      <button class="po-btn" id="po-back" title="Ana pencereye dön" aria-label="Ana pencereye dön"><i data-lucide="maximize-2"></i></button>
+    </div>
+    <div class="po-controls">
+      <button class="po-btn" id="po-ly" title="Şarkı sözleri paneli" aria-label="Şarkı sözleri paneli"><i data-lucide="captions"></i></button>
+      <button class="po-btn" id="po-pin" title="Her zaman üstte (diğer uygulamaların üstünde kalır)" aria-label="Her zaman üstte"><i data-lucide="pin"></i><span class="po-pin-label">Üstte tut</span></button>
+      <button class="po-btn" id="po-prev" title="Önceki parça" aria-label="Önceki parça" disabled><i data-lucide="skip-back"></i></button>
+      <button class="po-btn" id="po-play" title="Çal / Duraklat" aria-label="Çal / Duraklat" disabled><i data-lucide="play"></i></button>
+      <button class="po-btn" id="po-next" title="Sonraki parça" aria-label="Sonraki parça" disabled><i data-lucide="skip-forward"></i></button>
+    </div>
+    <div class="po-lyrics" id="po-lyrics" hidden>
+      <div class="po-ly-lines" id="po-ly-lines" tabindex="0"><p class="po-ly-hint">Sözler ana pencereden senkron olarak buraya akacak.</p></div>
+      <button class="po-ly-follow" id="po-ly-follow" hidden><i data-lucide="locate-fixed"></i> Takibe geri dön</button>
+    </div>
+  </div>
+  <div class="po-topnote" id="po-topnote" hidden>
+    <b>Her zaman üstte:</b> pin düğmesi ayrı bir <b>Document Picture-in-Picture</b> penceresi açar; o pencere başka uygulamalara geçsen de üstte kalır (bu geniş pencere kalmaz).
+  </div>
+  <div class="po-offline" id="po-offline" hidden>Ana pencere kapalı — FadeWave'i yeniden açtığında burası bağlanır</div>
+
+  <script src="lucide.min.js"></script>
+  <script src="js/pip.js"></script>
+  <script src="popout.js"></script>
+</body>
+</html>

@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="midnight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="FadeWave — YouTube, yerel dosyalar ve canlı şarkı sözlerini tek havuzda birleştiren hibrit müzik çalar." />
+  <meta name="theme-color" content="#0a0713" />
+  <title>FadeWave — Hibrit Müzik Çalar</title>
+
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+
+  <script>
+    // Tema FOUC engeli
+    try { var t = localStorage.getItem('fw.theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  </script>
+
+  <!-- Tailwind CDN kaldırıldı: sitede yalnızca preflight sıfırlaması ve birkaç
+       yardımcı sınıf kullanılıyordu; onlar artık style.css bölüm 0'da.
+       Böylece açılışta ~120 KB'lık render-blocking script inmiyor. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css?v=76" />
+</head>
+<body>
+  <!-- Arka plan fotoğrafı katmanı (Ayarlar → Görünüm) -->
+  <div class="app-bg" id="app-bg" aria-hidden="true"></div>
+
+  <!-- ============ UYGULAMA KABUĞU ============ -->
+  <div class="shell" id="shell">
+
+    <!-- ---------- SIDEBAR ---------- -->
+    <aside class="sidebar" id="sidebar">
+      <div class="side-head">
+        <div class="brand">
+          <div class="brand-mark"><span></span><span></span><span></span><span></span></div>
+          <div class="brand-text">
+            <strong>FadeWave</strong>
+            <small>hibrit müzik çalar</small>
+          </div>
+        </div>
+        <button class="icon-btn sm side-toggle" id="btn-side-collapse" title="Menüyü daralt" aria-label="Menüyü daralt" aria-expanded="true">
+          <i data-lucide="chevrons-left"></i>
+        </button>
+      </div>
+
+      <nav class="nav" id="nav">
+        <p class="nav-group-title">Gözat</p>
+        <button class="nav-item is-active" data-view="discover">
+          <i data-lucide="compass"></i><span>Keşfet</span>
+        </button>
+        <p class="nav-group-title">Kitaplığın</p>
+        <button class="nav-item" data-view="liked">
+          <i data-lucide="heart"></i><span>Beğenilenler</span>
+          <em class="nav-count" id="nav-count-liked">0</em>
+        </button>
+        <button class="nav-item" data-view="playlists">
+          <i data-lucide="list-music"></i><span>Çalma Listeleri</span>
+          <em class="nav-count" id="nav-count-playlists">0</em>
+        </button>
+        <button class="nav-item" data-view="library" data-filter="all">
+          <i data-lucide="library"></i><span>Kütüphane</span>
+          <em class="nav-count" id="nav-count-library">0</em>
+        </button>
+        <button class="nav-item" data-view="local">
+          <i data-lucide="folder"></i><span>Yerel Dosyalar</span>
+          <em class="nav-count" id="nav-count-local">0</em>
+        </button>
+        <p class="nav-group-title">Etkinlik</p>
+        <button class="nav-item" data-view="downloads">
+          <i data-lucide="download"></i><span>İndirilenler</span>
+          <em class="nav-count" id="nav-count-downloads">0</em>
+        </button>
+        <button class="nav-item" data-view="recent">
+          <i data-lucide="clock"></i><span>Son Çalınanlar</span>
+          <em class="nav-count" id="nav-count-recent">0</em>
+        </button>
+      </nav>
+
+      <!-- Çalma listesi yönetimi (Spotify tarzı: sol menüde) -->
+      <div class="sidebar-section side-playlists">
+        <div class="side-pl-head">
+          <p class="sidebar-label">Çalma Listeleri</p>
+          <button class="icon-btn sm" id="btn-side-new-pl" title="Yeni liste oluştur" aria-label="Yeni liste oluştur"><i data-lucide="plus"></i></button>
+        </div>
+        <ul class="side-pl-list" id="side-pl-list"></ul>
+        <p class="side-pl-empty" id="side-pl-empty">Henüz liste yok — <b>+</b> ile oluştur, parçaları satırlardaki <b>liste</b> düğmesiyle ekle.</p>
+      </div>
+
+      <!-- Bağlı cihazın listeleri: yalnız Connect oturumu sürerken görünür -->
+      <div class="sidebar-section side-remote" id="side-remote" hidden>
+        <div class="side-pl-head">
+          <p class="sidebar-label" id="side-remote-label">Bağlı Cihaz Listeleri</p>
+          <span class="side-remote-tools">
+            <span class="side-remote-live" title="Canlı senkron — karşı cihazın listeleri"><i data-lucide="radio"></i></span>
+            <button class="icon-btn sm" data-remote-sync title="Bağlı cihaz listelerini yenile" aria-label="Bağlı cihaz listelerini yenile"><i data-lucide="refresh-cw"></i></button>
+          </span>
+        </div>
+        <ul class="side-pl-list side-remote-list" id="side-remote-list"></ul>
+        <p class="side-pl-empty side-remote-empty" id="side-remote-empty">Karşı cihaz henüz liste paylaşmadı — <button type="button" class="link-btn" data-remote-sync>yenile</button></p>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="side-mini-row">
+          <button class="btn btn-ghost" id="btn-connect-side" title="FadeWave Connect">
+            <i data-lucide="radio-tower"></i> <span>Connect</span>
+          </button>
+          <button class="btn btn-ghost" id="btn-wrapped" title="İstatistikler (Wrapped)">
+            <i data-lucide="bar-chart-3"></i> <span>İstatistik</span>
+          </button>
+        </div>
+        <button class="btn btn-ghost w-full justify-center" id="btn-settings-side" title="Ayarlar">
+          <i data-lucide="settings-2"></i> <span>Ayarlar</span>
+        </button>
+        <p class="version" id="fw-version" title="Yüklü sürüm">v1.1 · v76</p>
+      </div>
+    </aside>
+
+    <div class="sidebar-scrim" id="sidebar-scrim" hidden></div>
+
+    <!-- ---------- ANA ALAN ---------- -->
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn only-mobile" id="btn-menu" aria-label="Menü" aria-expanded="false" aria-controls="sidebar">
+          <i data-lucide="menu"></i>
+        </button>
+
+        <div class="search-wrap" id="search-wrap">
+          <i class="search-icon" data-lucide="search"></i>
+          <input id="search-input" type="search" placeholder="Şarkı, sanatçı veya YouTube linki ara…"
+                 autocomplete="off" spellcheck="false" aria-label="Ara" />
+          <button class="search-clear" id="search-clear" hidden aria-label="Temizle"><i data-lucide="x"></i></button>
+
+          <div class="search-dropdown" id="search-dropdown" hidden>
+            <div class="sd-status" id="sd-status" hidden></div>
+            <div class="sd-note" id="sd-note" hidden></div>
+            <ul class="sd-list" id="sd-list"></ul>
+            <button class="sd-footer" id="sd-footer" hidden>
+              <i data-lucide="grid-2x2"></i> Tüm sonuçları Keşfet'te gör <kbd>Enter</kbd>
+            </button>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="off-pill" id="off-pill" hidden title="İnternet yok — yerel müzik, indirilenler ve kayıtlı sözler çalışır"><i data-lucide="wifi-off"></i><span>Çevrimdışı</span></button>
+          <button class="dev-pill" id="btn-dev" hidden title="Bağlı cihaz"><i data-lucide="monitor" id="btn-dev-ico"></i><span id="btn-dev-name"></span></button>
+          <button class="icon-btn" id="btn-connect" title="FadeWave Connect (uzaktan kumanda)" aria-label="Connect">
+            <i data-lucide="radio-tower"></i>
+          </button>
+          <button class="icon-btn" id="btn-settings" title="Ayarlar" aria-label="Ayarlar">
+            <i data-lucide="settings-2"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="views" id="views">
+
+        <!-- ===== GÖRÜNÜM: KEŞFET ===== -->
+        <section class="view" id="view-discover">
+          <div class="view-head between">
+            <div>
+              <h1 id="discover-title">Keşfet</h1>
+              <p class="view-sub" id="discover-sub">YouTube'da ara, tek tıkla çalma listene ekle.</p>
+            </div>
+            <div class="head-actions">
+              <button class="icon-btn view-toggle" id="vt-discover" data-vt="discover" title="Liste görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="list"></i></button>
+              <button class="btn btn-ghost" data-sel="discover" title="Çoklu seçim — seçtiklerini tek seferde listeye ekle"><i data-lucide="check-square"></i> <span>Seç</span></button>
+            </div>
+          </div>
+
+          <!-- ===== API KEY ONBOARDING (yalnızca anahtar yokken) ===== -->
+          <section class="key-onboarding" id="key-onboarding" hidden aria-label="YouTube API anahtar rehberi">
+            <div class="onb-head">
+              <span class="onb-badge"><i data-lucide="key-round"></i></span>
+              <div class="onb-title">
+                <strong>1 Dakikada Ücretsiz YouTube API Key Al</strong>
+                <p>Anahtarı bir kez gir — FadeWave bunu tarayıcının <code>localStorage</code> alanına kaydeder; her girişte yeniden yazmana gerek kalmaz.</p>
+              </div>
+              <button class="icon-btn" id="onb-close" title="Şimdilik gizle" aria-label="Kapat"><i data-lucide="x"></i></button>
+            </div>
+
+            <ol class="onb-steps">
+              <li class="onb-step">
+                <span class="onb-num">1</span>
+                <div>
+                  <b>Google Cloud Console'a git</b>
+                  <p><a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a> adresinde ücretsiz hesabınla oturum aç.</p>
+                </div>
+              </li>
+              <li class="onb-step">
+                <span class="onb-num">2</span>
+                <div>
+                  <b>API'yi etkinleştir ve anahtar oluştur</b>
+                  <p>Yeni proje oluştur, <em>APIs &amp; Services → Library</em> bölümünde <b>YouTube Data API v3</b>'ü etkinleştir; ardından <em>Credentials → Create Credentials → API key</em> ile anahtarı al.</p>
+                </div>
+              </li>
+              <li class="onb-step">
+                <span class="onb-num">3</span>
+                <div>
+                  <b>Yapıştır ve kaydet</b>
+                  <p>Kopyaladığın anahtarı aşağıya yapıştır; kaydettiğin an arama açılır ve bu rehber gizlenir.</p>
+                </div>
+              </li>
+            </ol>
+
+            <div class="onb-actions">
+              <input type="password" id="onb-key" placeholder="AIza..." autocomplete="off" spellcheck="false" aria-label="YouTube API anahtarı" />
+              <button class="btn btn-primary" id="btn-onb-save"><i data-lucide="key-round"></i> Anahtarı kaydet</button>
+              <button class="btn btn-ghost" id="btn-onb-settings"><i data-lucide="settings-2"></i> Ayarlar'dan yönet</button>
+            </div>
+            <p class="onb-note"><i data-lucide="info"></i> <span>Ücretsiz kota günlük 10.000 istek. Anahtar yalnızca bu cihazda saklanır; yayına alırken Google Cloud'ta <b>HTTP referrer</b> kısıtlaması ekle.</span></p>
+          </section>
+
+          <div class="chip-row" id="genre-chips">
+            <button class="chip" data-q="Türkçe Pop">Türkçe Pop</button>
+            <button class="chip" data-q="Lo-fi hip hop">Lo-fi</button>
+            <button class="chip" data-q="Rock klasikleri">Rock</button>
+            <button class="chip" data-q="Türkçe Rap">Rap</button>
+            <button class="chip" data-q="Elektronik dans müziği">Elektronik</button>
+            <button class="chip" data-q="Akustik cover">Akustik</button>
+            <button class="chip" data-q="Workout mix">Workout</button>
+          </div>
+
+          <!-- Kişiselleştirilmiş bölümler (arama yokken görünür) -->
+          <div id="discover-home" hidden></div>
+
+          <div class="section-title" id="results-title" hidden>Sonuçlar</div>
+          <div class="card-grid" id="discover-grid"></div>
+
+          <div class="state-box" id="discover-state" hidden></div>
+        </section>
+
+        <!-- ===== GÖRÜNÜM: ÇALMA LİSTELERİ ===== -->
+        <section class="view" id="view-playlists" hidden>
+          <div class="view-head between">
+            <div>
+              <h1>Çalma Listeleri</h1>
+              <p class="view-sub">Parçalarını grupla, sıraya al, tek tıkla oynat — YouTube ve yerel dosyalar birlikte.</p>
+            </div>
+            <div class="head-actions">
+              <button class="icon-btn view-toggle" id="vt-playlists" data-vt="playlists" title="Liste görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="list"></i></button>
+              <button class="btn btn-ghost" id="btn-spotify-import" title="Herkese açık Spotify listesini YouTube üzerinden aktar"><i data-lucide="music"></i> Spotify listesi</button>
+              <button class="btn btn-ghost" id="btn-yt-import"><i data-lucide="youtube"></i> YouTube listesi</button>
+              <button class="btn btn-ghost" id="btn-import"><i data-lucide="upload"></i> İçe aktar</button>
+              <button class="btn btn-ghost" id="btn-export" title="Çalma listelerini JSON olarak indir"><i data-lucide="download"></i> Dışa aktar</button>
+              <button class="btn btn-ghost" id="btn-blend" title="Arkadaşınla Blend oluştur — uyum skoru ve ortak liste"><i data-lucide="users-round"></i> Blend</button>
+              <button class="btn btn-primary" id="btn-new-playlist"><i data-lucide="plus"></i> Yeni liste</button>
+            </div>
+          </div>
+
+          <div class="smart-grid" id="smart-grid"></div>
+          <div class="playlist-grid" id="playlists-grid"></div>
+          <div class="state-box" id="playlists-empty" hidden></div>
+
+          <!-- Seçili liste detayı -->
+          <section class="playlist-detail" id="playlist-detail" hidden>
+            <div class="pl-detail-head">
+              <button class="icon-btn" id="btn-pl-back" title="Listelere dön"><i data-lucide="arrow-left"></i></button>
+              <div class="pl-detail-meta">
+                <h2 id="pl-detail-name">Liste</h2>
+                <span class="muted" id="pl-detail-summary">0 parça</span>
+                <span class="badge" id="pl-detail-remote" hidden>bağlı cihaz</span>
+              </div>
+              <div class="pl-detail-actions">
+                <button class="icon-btn view-toggle" id="vt-pldetail" data-vt="pldetail" title="Kart görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="layout-grid"></i></button>
+                <button class="btn btn-primary sm" id="btn-pl-remote-copy" hidden title="Bu listeyi kendi kütüphanene kalıcı olarak kopyala"><i data-lucide="copy-plus"></i> Kendi Kütüphaneme Kopyala</button>
+                <button class="btn btn-primary sm" id="btn-pl-play"><i data-lucide="play"></i> Oynat</button>
+                <button class="btn btn-ghost sm" data-sel="pldetail" title="Çoklu seçim — seçtiklerini tek hamlede işle"><i data-lucide="check-square"></i> <span>Seç</span></button>
+                <button class="btn btn-ghost sm" id="btn-pl-add-local" title="Bu listeye cihazından ses dosyası ekle"><i data-lucide="folder-plus"></i> Dosya ekle</button>
+                <button class="btn btn-ghost sm" id="btn-pl-shuffle"><i data-lucide="shuffle"></i> Karıştır</button>
+                <button class="btn btn-ghost sm" id="btn-pl-offline" title="Listedeki parçaları cihaza indir — internet olmadan çalsın"><i data-lucide="hard-drive-download"></i> Offline'a al</button>
+                <button class="btn btn-ghost sm" id="btn-pl-share" hidden title="Bağlı cihaza bu listeyi gönder"><i data-lucide="share-2"></i> Karşı cihaza gönder</button>
+                <button class="btn btn-ghost sm" id="btn-pl-export" title="Bu listeyi JSON olarak indir"><i data-lucide="download"></i> Dışa aktar</button>
+                <button class="btn btn-ghost sm text-red" id="btn-pl-delete"><i data-lucide="trash-2"></i> Listeyi sil</button>
+              </div>
+            </div>
+            <!-- Liste offline indirme durumu: ilerleme + duraklat/iptal -->
+            <div class="pl-offline" id="pl-offline" hidden aria-live="polite">
+              <div class="pl-offline-top">
+                <span class="pl-offline-txt" id="pl-offline-text">0 / 0 tamamlandı</span>
+                <div class="pl-offline-btns">
+                  <button class="btn btn-ghost sm" id="pl-offline-pause">Duraklat</button>
+                  <button class="btn btn-ghost sm text-red" id="pl-offline-cancel">İptal</button>
+                </div>
+              </div>
+              <div class="pl-offline-bar"><i id="pl-offline-fill"></i></div>
+              <span class="pl-offline-note" id="pl-offline-note"></span>
+            </div>
+            <div class="track-list" id="pldetail-list"></div>
+            <div class="state-box" id="pldetail-state" hidden></div>
+
+            <!-- Bu liste için öneriler (listenin altında) -->
+            <div class="disc-sec" id="pl-recs" hidden></div>
+          </section>
+
+          <div id="pl-queue-block">
+            <div class="section-title">Çalma Sırası</div>
+            <div class="toolbar">
+              <span class="muted" id="playlist-summary">0 parça</span>
+              <div class="flex gap-2">
+                <button class="btn btn-ghost" id="btn-shuffle-all"><i data-lucide="shuffle"></i> Karıştır</button>
+                <button class="btn btn-ghost text-red" id="btn-clear-playlist"><i data-lucide="trash-2"></i> Sırayı boşalt</button>
+              </div>
+            </div>
+            <div class="track-list" id="playlist-list"></div>
+            <div class="state-box" id="playlist-state" hidden></div>
+          </div>
+        </section>
+
+        <!-- ===== GÖRÜNÜM: KÜTÜPHANE ===== -->
+        <section class="view" id="view-library" hidden>
+          <div class="view-head">
+            <h1>Kütüphane</h1>
+            <p class="view-sub">Kaydettiğin YouTube parçaları ve cihazına eklediğin dosyalar — hepsi tek havuzda.</p>
+          </div>
+
+          <button class="dropzone" id="dropzone">
+            <i data-lucide="upload-cloud"></i>
+            <strong>Dosyaları sürükle &amp; bırak</strong>
+            <span>veya tıklayıp seç · mp3, m4a, wav, ogg, flac</span>
+          </button>
+          <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden />
+          <input type="file" id="pl-file-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden />
+
+          <div class="toolbar">
+            <div class="chip-row" id="lib-filters">
+              <button class="chip is-active" data-filter="all">Tümü</button>
+              <button class="chip" data-filter="youtube">YouTube</button>
+              <button class="chip" data-filter="local">Yerel</button>
+            </div>
+            <div class="flex gap-2">
+              <span class="muted" id="lib-summary">0 parça</span>
+              <button class="icon-btn view-toggle" id="vt-library" data-vt="library" title="Kart görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="layout-grid"></i></button>
+              <button class="btn btn-ghost" data-sel="library" title="Çoklu seçim — seçtiklerini tek seferde listeye ekle"><i data-lucide="check-square"></i> <span>Seç</span></button>
+              <button class="btn btn-ghost text-red" id="btn-clear-local"><i data-lucide="trash-2"></i> Yerel dosyaları sil</button>
+            </div>
+          </div>
+          <div class="track-list" id="library-list"></div>
+          <div class="state-box" id="library-state" hidden></div>
+        </section>
+
+        <!-- ===== GÖRÜNÜM: YEREL DOSYALAR ===== -->
+        <section class="view" id="view-local" hidden>
+          <div class="view-head">
+            <h1 class="with-icon"><i data-lucide="folder"></i> Yerel Dosyalar</h1>
+            <p class="view-sub">Cihazından eklediğin ses dosyaları. Kütüphanedeki YouTube parçalarıyla karışmadan burada durur.</p>
+          </div>
+
+          <button class="dropzone" id="dropzone-local">
+            <i data-lucide="upload-cloud"></i>
+            <strong>Dosyaları sürükle &amp; bırak</strong>
+            <span>veya tıklayıp seç · mp3, m4a, wav, ogg, flac</span>
+          </button>
+
+          <div class="toolbar">
+            <div class="chip-row">
+              <span class="chip is-active">Yalnız yerel</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="muted" id="local-summary">0 dosya</span>
+              <button class="icon-btn view-toggle" id="vt-local" data-vt="local" title="Kart görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="layout-grid"></i></button>
+              <button class="btn btn-ghost text-red" id="btn-local-clear"><i data-lucide="trash-2"></i> Yerel dosyaları sil</button>
+            </div>
+          </div>
+          <div class="track-list" id="local-list"></div>
+          <div class="state-box" id="local-state" hidden></div>
+        </section>
+
+        <!-- ===== GÖRÜNÜM: BEĞENİLEN ŞARKILAR ===== -->
+        <section class="view" id="view-liked" hidden>
+          <div class="view-head between">
+            <div>
+              <h1 class="with-icon"><i data-lucide="heart"></i> Beğenilen Şarkılar</h1>
+              <p class="view-sub">Kalp düğmesine bastığın parçalar burada toplanır.</p>
+            </div>
+            <div class="head-actions">
+              <button class="icon-btn view-toggle" id="vt-liked" data-vt="liked" title="Kart görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="layout-grid"></i></button>
+              <button class="btn btn-ghost" data-sel="liked" title="Çoklu seçim"><i data-lucide="check-square"></i> <span>Seç</span></button>
+              <button class="btn btn-ghost dl-all" id="btn-liked-offline" title="Beğendiğin ve henüz indirilmemiş parçaları sırayla cihaza indir"><i data-lucide="hard-drive-download"></i> <span>Eksikleri indir</span></button>
+              <button class="btn btn-primary" id="btn-liked-play"><i data-lucide="play"></i> Oynat</button>
+              <button class="btn btn-ghost" id="btn-liked-clear"><i data-lucide="trash-2"></i> Temizle</button>
+            </div>
+          </div>
+          <div class="toolbar"><span class="muted" id="liked-summary">0 parça</span></div>
+          <div class="track-list" id="liked-list"></div>
+          <div class="state-box" id="liked-state" hidden></div>
+
+          <!-- Beğenilere göre öneriler -->
+          <div class="disc-sec" id="liked-recs" hidden></div>
+        </section>
+
+        <!-- ===== GÖRÜNÜM: İNDİRİLENLER ===== -->
+        <section class="view" id="view-downloads" hidden>
+          <div class="view-head between">
+            <div>
+              <h1 class="with-icon"><i data-lucide="download"></i> İndirilenler</h1>
+              <p class="view-sub">Cihazına indirdiğin parçalar — YouTube'da açılmadan da yönetilebilir.</p>
+            </div>
+            <div class="head-actions">
+              <button class="icon-btn view-toggle" id="vt-downloads" data-vt="downloads" title="Kart görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="layout-grid"></i></button>
+              <button class="btn btn-ghost" data-sel="downloads" title="Çoklu seçim"><i data-lucide="check-square"></i> <span>Seç</span></button>
+              <button class="btn btn-ghost" id="btn-dl-local" title="Cihazdaki yerel dosyalar"><i data-lucide="folder"></i> <span>Yerel dosyalar</span></button>
+              <button class="btn btn-primary" id="btn-dl-play"><i data-lucide="play"></i> Oynat</button>
+              <button class="btn btn-ghost text-red" id="btn-dl-clear" title="Cihazdaki tüm çevrimdışı kopyaları sil ve yeri aç"><i data-lucide="trash-2"></i> Hepsini sil</button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <span class="muted" id="dl-summary">0 parça</span>
+            <span class="muted" id="dl-store"></span>
+            <button class="btn btn-ghost sm" id="btn-dl-dest" title="İndirilen ses dosyalarının yazılacağı klasörü seç veya değiştir"><i data-lucide="folder-open"></i> <span id="dl-dest-label">Kayıt yeri: tarayıcı indirmeleri</span></button>
+            <button class="btn btn-ghost sm" id="btn-dl-write" title="Cihazda offline duran tüm parçaları seçili klasöre dosya olarak yaz (yeniden indirmez)"><i data-lucide="hard-drive-download"></i> <span>Hepsini klasöre yaz</span></button>
+          </div>
+          <div class="dl-resume" id="dl-resume" hidden>
+            <i data-lucide="rotate-ccw" class="dl-resume-ico" aria-hidden="true"></i>
+            <div class="dl-resume-body">
+              <b>Yarım kalan indirme</b>
+              <span id="dl-resume-text"></span>
+            </div>
+            <button class="btn btn-primary sm" id="dl-resume-go"><i data-lucide="play"></i> Devam et</button>
+            <button class="btn btn-ghost sm" id="dl-resume-drop" title="Kaydı sil">Vazgeç</button>
+          </div>
+          <div class="track-list" id="downloads-list"></div>
+          <div class="state-box" id="downloads-state" hidden></div>
+        </section>
+
+        <!-- ===== GÖRÜNÜM: SON ÇALINANLAR ===== -->
+        <section class="view" id="view-recent" hidden>
+          <div class="view-head between">
+            <div>
+              <h1 class="with-icon"><i data-lucide="clock"></i> Son Çalınanlar</h1>
+              <p class="view-sub">En son çaldığın parçalar, en yeniden eskiye doğru.</p>
+            </div>
+            <div class="head-actions">
+              <button class="icon-btn view-toggle" id="vt-recent" data-vt="recent" title="Kart görünümüne geç" aria-label="Görünümü değiştir"><i data-lucide="layout-grid"></i></button>
+              <button class="btn btn-ghost" data-sel="recent" title="Çoklu seçim"><i data-lucide="check-square"></i> <span>Seç</span></button>
+              <button class="btn btn-ghost dl-all" id="btn-recent-offline" title="Son çaldığın ve henüz indirilmemiş parçaları cihaza indir"><i data-lucide="hard-drive-download"></i> <span>Eksikleri indir</span></button>
+              <button class="btn btn-primary" id="btn-recent-play"><i data-lucide="play"></i> Oynat</button>
+              <button class="btn btn-ghost" id="btn-recent-clear"><i data-lucide="trash-2"></i> Geçmişi temizle</button>
+            </div>
+          </div>
+          <div class="toolbar"><span class="muted" id="recent-summary">0 parça</span></div>
+          <div class="track-list" id="recent-list"></div>
+          <div class="state-box" id="recent-state" hidden></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ---------- ŞARKI SÖZLERİ PANELİ ---------- -->
+    <aside class="lyrics" id="lyrics-panel" data-open="false">
+      <div class="lyrics-bg" id="lyrics-bg"></div>
+      <div class="lyrics-inner">
+        <header class="lyrics-head">
+          <span class="lyrics-title"><i data-lucide="captions"></i> Şarkı Sözleri</span>
+          <div class="flex gap-1">
+            <div class="lyrics-src" id="lyrics-src" role="group" aria-label="Söz kaynağı">
+              <button type="button" data-src="auto" class="is-active" title="Sırayla: LRCLIB → Netease → Megalobiz → YouTube CC">Otomatik</button>
+              <button type="button" data-src="lrclib" title="Yalnızca lrclib.net">LRCLIB</button>
+              <button type="button" data-src="netease" title="Yalnızca Netease Cloud Music">Netease</button>
+              <button type="button" data-src="megalobiz" title="Yalnızca Megalobiz (senkronize LRC)">Megalobiz</button>
+              <button type="button" data-src="ytcc" title="Son çare: YouTube videosunun kapalı altyazı (CC) zaman damgaları">YouTube CC</button>
+            </div>
+            <button class="icon-btn sm" id="btn-lyrics-copy" title="Sözleri kopyala" aria-label="Sözleri kopyala"><i data-lucide="copy"></i></button>
+            <button class="icon-btn sm" id="btn-lyrics-offset" title="Söz zamanlaması (offset) — kelimeler geç/geliyor mu?" aria-expanded="false"><i data-lucide="timer"></i></button>
+            <button class="icon-btn sm" id="btn-lyrics-search" title="Sözleri elle ara (yerel dosyalarda işe yarar)"><i data-lucide="search"></i></button>
+            <button class="icon-btn sm" id="btn-lyrics-refresh" title="Sözleri yenile"><i data-lucide="refresh-cw"></i></button>
+            <button class="icon-btn sm" id="btn-lyrics-close" title="Paneli kapat"><i data-lucide="x"></i></button>
+          </div>
+        </header>
+        <div class="lyrics-meta" id="lyrics-meta">
+          <div class="lyrics-meta-title">Henüz bir şey çalmıyor</div>
+          <div class="lyrics-meta-artist">LRCLIB, Netease, Megalobiz ve YouTube CC üzerinden zaman damgalı sözler</div>
+        </div>
+        <div class="lyrics-offset" id="lyrics-offset" hidden>
+          <div class="lyoff-top">
+            <span class="lyoff-label">Zamanlama (offset)</span>
+            <span class="lyoff-hint">+ sözleri erteler · − öne alır</span>
+          </div>
+          <div class="lyoff-row">
+            <button type="button" class="lyoff-btn" id="lyoff-dec" title="0,5 sn öne al">−</button>
+            <input type="range" id="lyoff-range" min="-10" max="10" step="0.1" value="0" aria-label="Söz öne kaydırma (saniye)">
+            <button type="button" class="lyoff-btn" id="lyoff-inc" title="0,5 sn geriye al">+</button>
+            <output class="lyoff-val" id="lyoff-val">0.0s</output>
+            <button type="button" class="lyoff-reset" id="lyoff-reset">Sıfırla</button>
+          </div>
+        </div>
+        <div class="lyrics-lines" id="lyrics-lines">
+          <p class="lyrics-hint">Bir parça seçtiğinde sözler burada, satır satır seninle birlikte aksın.</p>
+        </div>
+        <button class="lyrics-follow" id="lyrics-follow" hidden><i data-lucide="locate-fixed"></i> Takibe geri dön</button>
+        <footer class="lyrics-foot"><span id="lyrics-source">kaynak: lrclib.net</span></footer>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ OYNATICI ÇUBUĞU ============ -->
+  <footer class="player" id="player">
+    <div class="pl-now">
+      <div class="pl-art" id="pl-art"><i data-lucide="music-2"></i></div>
+      <div class="pl-meta">
+        <div class="pl-title" id="pl-title">Çalan parça yok</div>
+        <span class="pl-spin" id="pl-spin" hidden aria-live="polite">YouTube sesi hazırlanıyor…</span>
+        <div class="pl-artist" id="pl-artist">Keşfet'ten bir şey çal</div>
+      </div>
+      <span class="badge" id="pl-source" hidden></span>
+      <button class="icon-btn sm fp-handle" id="btn-fullplayer" title="Tam oynatıcıyı aç" aria-label="Genişlet"><i data-lucide="chevron-up"></i></button>
+    </div>
+
+    <div class="pl-center">
+      <div class="pl-controls">
+        <button class="icon-btn" id="btn-shuffle" title="Karıştır (shuffle)"><i data-lucide="shuffle"></i></button>
+        <button class="icon-btn" id="btn-prev" title="Önceki"><i data-lucide="skip-back"></i></button>
+        <button class="play-btn" id="btn-play" title="Çal / Duraklat (Boşluk)">
+          <i data-lucide="play" id="play-icon"></i>
+        </button>
+        <button class="icon-btn" id="btn-next" title="Sonraki"><i data-lucide="skip-forward"></i></button>
+        <button class="icon-btn" id="btn-repeat" title="Tekrar"><i data-lucide="repeat"></i></button>
+      </div>
+      <div class="pl-progress">
+        <span class="time" id="time-cur">0:00</span>
+        <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Konum" />
+        <span class="time" id="time-dur">0:00</span>
+      </div>
+    </div>
+
+    <div class="pl-right">
+      <button class="icon-btn" id="btn-like" title="Beğen" aria-label="Beğen"><i data-lucide="heart"></i></button>
+      <button class="icon-btn" id="btn-download" title="İndir" aria-label="İndir" disabled><i data-lucide="download"></i></button>
+      <button class="icon-btn" id="btn-open-yt" title="YouTube'da aç" aria-label="YouTube'da aç" hidden><i data-lucide="external-link"></i></button>
+      <button class="icon-btn" id="btn-share" title="Şarkıyı paylaş" aria-label="Paylaş"><i data-lucide="share-2"></i></button>
+      <button class="icon-btn" id="btn-lyrics" title="Şarkı sözleri paneli (L)"><i data-lucide="captions"></i></button>
+      <button class="icon-btn" id="btn-mute" title="Sessiz"><i data-lucide="volume-2" id="vol-icon"></i></button>
+      <input type="range" id="volume" min="0" max="100" value="80" aria-label="Ses" class="vol-range" />
+      <button class="icon-btn" id="btn-queue" title="Çalma listesi"><i data-lucide="list-music"></i></button>
+      <button class="icon-btn" id="btn-eq" title="Ekolayzır" aria-label="Ekolayzır"><i data-lucide="sliders-horizontal"></i></button>
+      <button class="icon-btn" id="btn-mini" title="Açılır oynatıcı (ayrı pencere)" aria-label="Açılır oynatıcı"><i data-lucide="picture-in-picture-2"></i></button>
+    </div>
+  </footer>
+
+  <!-- ============ TAM OYNATICI (mobil mini bardan genişler) ============ -->
+  <div class="fullplayer" id="fullplayer" hidden aria-hidden="true">
+    <canvas class="fp-ambient" id="fp-ambient" aria-hidden="true"></canvas>
+    <div class="fp-inner">
+      <header class="fp-head">
+        <button class="icon-btn" id="fp-close" title="Küçült" aria-label="Tam ekranı küçült"><i data-lucide="chevron-down"></i></button>
+        <span class="fp-label" id="fp-label">Şimdi çalıyor</span>
+        <span class="fp-badge" id="fp-wake" hidden title="Tam ekran açıkken ekran uykuya geçmez"><i data-lucide="sun"></i><span>Ekran açık</span></span>
+        <div class="fp-head-actions">
+          <button class="icon-btn" id="fp-lists" title="Çalma listeleri" aria-label="Çalma listeleri" aria-pressed="false"><i data-lucide="list-music"></i></button>
+          <button class="icon-btn" id="fp-connect" title="FadeWave Connect — cihazları eşle" aria-label="FadeWave Connect"><i data-lucide="users-round"></i></button>
+          <button class="icon-btn" id="fp-lyrics" title="Şarkı sözleri (L)" aria-pressed="false"><i data-lucide="captions"></i></button>
+        </div>
+      </header>
+      <div class="fp-artwrap">
+        <div class="fp-art-glow" aria-hidden="true"></div>
+        <div class="fp-art" id="fp-art"><i data-lucide="music-2"></i></div>
+      </div>
+      <!-- .fp-info: dikeyde alt blok, yatay tablette sağ sütun (bkz. style.css §14) -->
+      <div class="fp-info">
+      <div class="fp-title" id="fp-title">Çalan parça yok</div>
+      <div class="fp-artist" id="fp-artist">Keşfet'ten bir şey çal</div>
+      <!-- Sahne: görselleştirici (ekolayzer) ile şarkı sözleri AYNI kutuyu
+           paylaşır → geçiş yalnız opaklık/transform ile olur, kontroller
+           (ilerleme, çal/duraklat, sonraki…) hiç yer değiştirmez/örtülmez. -->
+      <div class="fp-stage" id="fp-stage">
+        <div class="viz-wrap" id="viz-wrap"><canvas class="viz" id="viz" aria-hidden="true"></canvas></div>
+
+        <!-- Tam ekran şarkı sözleri: müzikle eşzamanlı akar, otomatik kayar -->
+        <section class="fp-lyrole" id="fp-lyrole" hidden aria-label="Şarkı sözleri">
+          <header class="fp-lyr-head">
+            <button class="icon-btn" id="fp-lyr-back" title="Ekolayzere dön" aria-label="Ekolayzere dön"><i data-lucide="chevron-down"></i></button>
+            <div class="fp-lyr-meta"><b id="fp-lyr-title">Şarkı sözleri</b><span id="fp-lyr-artist">—</span></div>
+            <button class="icon-btn" id="fp-lyr-refresh" title="Sözleri yenile" aria-label="Sözleri yenile"><i data-lucide="refresh-cw"></i></button>
+          </header>
+          <div class="fp-lyr-body" id="fp-lyr-body"><div class="fp-lyr-list" id="fp-lyr-list"></div></div>
+          <button class="fp-lyr-follow" id="fp-lyr-follow" hidden><i data-lucide="locate-fixed"></i> Takibe dön</button>
+          <!-- Söz ayarları: tetikleyici alt çubukta → panel hemen üstünde açılır. -->
+          <div class="fp-lyr-tune" id="fp-lyr-tune" hidden>
+            <div class="fp-lyr-src" id="fp-lyr-src" role="group" aria-label="Söz kaynağı">
+              <button type="button" data-lsrc="auto" class="is-active">Otomatik</button>
+              <button type="button" data-lsrc="lrclib">LRCLIB</button>
+              <button type="button" data-lsrc="netease">Netease</button>
+              <button type="button" data-lsrc="megalobiz">Megalobiz</button>
+              <button type="button" data-lsrc="ytcc">YouTube CC</button>
+            </div>
+            <div class="fp-lyr-off">
+              <span class="lyoff-label">Zamanlama</span>
+              <button type="button" class="lyoff-btn" id="fp-lyoff-dec" title="0,5 sn öne al" aria-label="Sözleri 0,5 sn öne al">−</button>
+              <input type="range" id="fp-lyoff-range" min="-10" max="10" step="0.1" value="0" aria-label="Söz zamanlaması (saniye)">
+              <button type="button" class="lyoff-btn" id="fp-lyoff-inc" title="0,5 sn geriye al" aria-label="Sözleri 0,5 sn geriye al">+</button>
+              <output class="lyoff-val" id="fp-lyoff-val">0.0s</output>
+              <button type="button" class="lyoff-reset" id="fp-lyoff-reset">Sıfırla</button>
+            </div>
+          </div>
+          <!-- Ayarlar alt çubuktan açılır: çok kısa (yatay telefon) düzende üst
+               başlık gizlense bile ayarlar/dipnot erişilebilir kalır. -->
+          <footer class="fp-lyr-foot">
+            <span id="fp-lyr-source">kaynak: —</span>
+            <button type="button" class="fp-lyr-tune-btn" id="fp-lyr-tune-btn" title="Söz ayarları — kaynak ve zamanlama" aria-label="Söz ayarları" aria-expanded="false" aria-controls="fp-lyr-tune"><i data-lucide="settings-2"></i> Ayarlar</button>
+          </footer>
+        </section>
+      </div>
+      <div class="fp-progress">
+        <input type="range" id="fp-seek" min="0" max="1000" value="0" step="1" aria-label="Konum" />
+        <div class="fp-times"><span id="fp-cur">0:00</span><span id="fp-dur">0:00</span></div>
+      </div>
+      <div class="fp-controls">
+        <button class="icon-btn" id="fp-shuffle" title="Karıştır" aria-label="Karıştır" aria-pressed="false"><i data-lucide="shuffle"></i></button>
+        <button class="icon-btn" id="fp-prev" title="Önceki" aria-label="Önceki parça"><i data-lucide="skip-back"></i></button>
+        <button class="play-btn" id="fp-play" title="Çal / Duraklat" aria-label="Çal veya duraklat"><i data-lucide="play"></i></button>
+        <button class="icon-btn" id="fp-next" title="Sonraki" aria-label="Sonraki parça"><i data-lucide="skip-forward"></i></button>
+        <button class="icon-btn" id="fp-repeat" title="Tekrar" aria-label="Tekrar" aria-pressed="false"><i data-lucide="repeat"></i></button>
+      </div>
+      <!-- Ses: tam ekranda kumanda aramadan seviye değiştirilebilsin.
+           Uzaktan kumandadaysa komut ana cihaza gider (userSetVolume). -->
+      <div class="fp-vol">
+        <button class="icon-btn" id="fp-mute" title="Sessiz" aria-label="Sesi aç veya kapat" aria-pressed="false"><i data-lucide="volume-2"></i></button>
+        <button class="icon-btn fp-vol-step" id="fp-voldn" title="Sesi azalt (−5)" aria-label="Sesi azalt"><i data-lucide="minus"></i></button>
+        <input type="range" id="fp-volume" min="0" max="100" step="1" value="80" aria-label="Ses düzeyi">
+        <button class="icon-btn fp-vol-step" id="fp-volup" title="Sesi artır (+5)" aria-label="Sesi artır"><i data-lucide="plus"></i></button>
+        <span class="fp-vol-val" id="fp-vol-val">80%</span>
+      </div>
+      <div class="fp-actions">
+        <button class="btn btn-ghost sm" id="fp-like"><i data-lucide="heart"></i> <span>Beğen</span></button>
+        <button class="btn btn-ghost sm" id="fp-share"><i data-lucide="share-2"></i> Paylaş</button>
+        <button class="btn btn-ghost sm" id="fp-download"><i data-lucide="download"></i> İndir</button>
+        <button class="btn btn-ghost sm" id="fp-queue"><i data-lucide="list-music"></i> Sıra</button>
+        <button class="btn btn-ghost sm" id="fp-mini"><i data-lucide="picture-in-picture-2"></i> Ayrı pencere</button>
+        <button class="btn btn-ghost sm" id="fp-eq"><i data-lucide="sliders-horizontal"></i> Ekolayzır</button>
+      </div>
+      </div>
+    </div>
+    <!-- Tam ekranda çalma listeleri: başlıktaki liste düğmesiyle açılır -->
+    <section class="fp-lists" id="fp-lists-panel" hidden aria-label="Çalma listeleri">
+      <header class="fp-lists-head">
+        <b id="fp-lists-title">Çalma listeleri</b>
+        <button class="icon-btn" id="fp-lists-close" title="Kapat" aria-label="Listeleri kapat"><i data-lucide="x"></i></button>
+      </header>
+      <div class="fp-lists-body" id="fp-lists-body"></div>
+    </section>
+  </div>
+
+  <!-- Gizli oynatıcılar -->
+  <div id="yt-holder" aria-hidden="true"><div id="yt-player"></div></div>
+  <audio id="audio-player" preload="metadata"></audio>
+  <!-- YouTube ses akışı: Web Audio'a (EQ) ASLA bağlanmaz. Çapraz kaynak medya
+       createMediaElementSource() sonrası Chromium'da sıfırlanır ve iOS arka
+       planda AudioContext'i durdurur → "oynuyor ama ses yok". Bağımsız eleman
+       arka plan/kilit ekranında kesintisiz çalar. -->
+  <audio id="yt-audio" preload="auto"></audio>
+
+  <!-- ============ BAĞLANTI KATMANI (sürükle-bırak) ============ -->
+  <div class="drop-overlay" id="drop-overlay" hidden>
+    <div class="drop-overlay-inner">
+      <i data-lucide="upload-cloud"></i>
+      <strong>Bırak ve ekle</strong>
+      <span>Çevrimdışı oynatmak için IndexedDB'ye kaydedilecek</span>
+    </div>
+  </div>
+
+  <!-- ============ CONNECT MODALI ============ -->
+  <div class="modal" id="connect-modal" hidden>
+    <div class="modal-card connect-card" role="dialog" aria-label="FadeWave Connect">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="radio-tower"></i> FadeWave Connect</h2>
+          <p>İki cihazı QR kodu veya PIN ile bağla; hangi cihazda çaldığını gör, uzaktan kumanda et ve çalmayı tek dokunuşla diğer cihaza aktar. Alan adına HTTPS ile her yerden çalışır.</p>
+        </div>
+        <button class="icon-btn" data-close="connect-modal"><i data-lucide="x"></i></button>
+      </header>
+
+      <div class="connect-grid">
+        <div class="connect-host">
+          <div id="host-block">
+            <div class="qr-box"><div id="qr-code"></div></div>
+            <div class="pin-box">
+              <span class="pin-label">Eşleşme PIN'i</span>
+              <strong class="pin-value" id="pin-value">------</strong>
+              <button class="btn btn-ghost sm" id="btn-new-pin"><i data-lucide="refresh-cw"></i> Yeni PIN</button>
+            </div>
+            <p class="hint-text">Bu cihaz <b>ana cihaz</b>. İkinci cihaz QR'ı okutsun ya da PIN'i girsin — bağlantı PeerJS/WebRTC ile doğrudan iki cihaz arasında kurulur.</p>
+          </div>
+
+          <div id="guest-block" hidden>
+            <label class="field-label" for="guest-pin">2. cihaz · ana cihazın PIN'i</label>
+            <div class="input-row">
+              <input type="text" id="guest-pin" inputmode="numeric" maxlength="6" placeholder="6 haneli PIN" autocomplete="off" />
+              <button class="btn btn-primary" id="btn-guest-connect"><i data-lucide="link"></i> Bağlan</button>
+            </div>
+            <p class="hint-text">QR kodunu okutursan PIN ve bağlantı otomatik dolar. Bu cihaz sadece kumanda olur; ses ana cihazdan çalar.</p>
+          </div>
+
+          <div class="pair-status" id="pair-status">
+            <span class="dot"></span> Gerçek Cihaz Bağlantısı Bekleniyor...
+          </div>
+
+          <button class="btn btn-ghost w-full justify-center" id="btn-mode-switch">
+            <i data-lucide="smartphone"></i> <span id="mode-switch-label">Bu cihazı 2. cihaz yap (PIN ile bağlan)</span>
+          </button>
+
+          <div class="device-box" id="device-box">
+            <div class="device-head">
+              <span class="field-label">Cihazlar</span>
+              <div class="device-name-row">
+                <input id="dev-name-input" maxlength="24" placeholder="Bu cihazın adı" autocomplete="off" aria-label="Cihaz adı" />
+                <button class="btn btn-ghost sm" id="btn-dev-name-save" title="Cihaz adını kaydet"><i data-lucide="check"></i> Kaydet</button>
+              </div>
+            </div>
+            <div class="device-list" id="device-list" hidden>
+              <div class="device-row">
+                <span class="device-ico" id="dev-self-ico"><i data-lucide="monitor"></i></span>
+                <b class="device-name" id="dev-self-name">Bu cihaz</b>
+                <span class="dev-chip">Bu cihaz</span>
+                <span class="dev-chip accent" id="dev-self-playing" hidden>Çalıyor</span>
+              </div>
+              <div class="device-row">
+                <span class="device-ico" id="dev-peer-ico"><i data-lucide="smartphone"></i></span>
+                <b class="device-name" id="dev-peer-name">Diğer cihaz</b>
+                <span class="dev-chip accent" id="dev-peer-playing" hidden>Çalıyor</span>
+                <button class="btn btn-ghost sm" id="btn-xfer-to-peer" hidden><i data-lucide="arrow-left-right"></i> Şuna aktar</button>
+                <button class="btn btn-primary sm" id="btn-xfer-to-me" hidden><i data-lucide="arrow-left-right"></i> Bu cihaza al</button>
+              </div>
+              <button class="btn btn-ghost sm w-full justify-center" id="btn-unpair" title="Cihaz eşleşmesini kaldır"><i data-lucide="unlink"></i> Eşleşmeyi kaldır</button>
+            </div>
+            <label class="sync-toggle" id="remote-toggle" hidden title="Uzaktan Kumanda Modu: ses ana cihazdan çıkar, ses seviyesi iki yönde senkron">
+              <input type="checkbox" id="chk-remote-mode" />
+              <span class="st-switch" aria-hidden="true"></span>
+              <span class="st-copy">
+                <b>Uzaktan Kumanda Modu</b>
+                <small>Açıkken ses yalnız ana cihazdan çıkar; bu cihaz kumanda olur ve ses/sessiz ayarı iki yönde senkron kalır. Kapalıyken (Birlikte dinle) iki cihaz aynı parçayı senkron çalar — ses seviyeleri bağımsızdır.</small>
+              </span>
+            </label>
+            <div class="room-box" id="room-box">
+              <div class="room-head">
+                <span class="field-label">Oda</span>
+                <span class="room-count" id="room-count">Bağlantı yok</span>
+              </div>
+              <div class="room-list" id="room-list"></div>
+            </div>
+            <p class="hint-text" id="device-hint">Eşleşme kurulduğunda iki cihaz burada listelenir; <b>Çalıyor</b> etiketi o an sesin hangi cihazdan çıktığını gösterir.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ AYARLAR MODALI ============ -->
+  <div class="modal" id="settings-modal" hidden>
+    <div class="modal-card settings-card" role="dialog" aria-label="Ayarlar">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="settings-2"></i> Ayarlar</h2>
+          <p>Altı sekme: görünüm, temalar, oynatma, kısayollar, API anahtarı ve veri. Her değişiklik anında uygulanır.</p>
+        </div>
+        <button class="icon-btn" data-close="settings-modal"><i data-lucide="x"></i></button>
+      </header>
+
+      <div class="set-tabs" id="set-tabs" role="tablist" aria-label="Ayar bölümleri">
+        <button class="set-tab is-active" data-tab="look" role="tab" aria-selected="true"><i data-lucide="palette"></i> Görünüm</button>
+        <button class="set-tab" data-tab="themes" role="tab" aria-selected="false"><i data-lucide="sparkles"></i> Temalar</button>
+        <button class="set-tab" data-tab="play" role="tab" aria-selected="false"><i data-lucide="sliders-horizontal"></i> Oynatma</button>
+        <button class="set-tab" data-tab="keys" role="tab" aria-selected="false"><i data-lucide="keyboard"></i> Kısayollar</button>
+        <button class="set-tab" data-tab="account" role="tab" aria-selected="false"><i data-lucide="key-round"></i> API</button>
+        <button class="set-tab" data-tab="veri" role="tab" aria-selected="false"><i data-lucide="database"></i> Veri</button>
+      </div>
+
+      <div class="set-body">
+
+      <!-- ===== VERİ YEDEĞİ ===== -->
+      <section class="set-panel" data-panel="veri" role="tabpanel" aria-label="Veri yedeği">
+      <div class="settings-group">
+        <p class="sidebar-label">İndirme klasörü</p>
+        <p class="hint-text" style="text-align:left">Bir kez seç: seçtiğin klasör hatırlanır ve indirilen ses dosyaları tarayıcının indirme yöneticisine düşmeden doğrudan bu klasöre (liste adıyla alt klasöre) yazılır. “Nereye kaydedilsin?” sorusu bir daha çıkmaz; değiştirmek istersen buradan ya da İndirilenler sayfasındaki “Kayıt yeri” düğmesinden yeni klasör seç. Tarayıcı klasör seçimini desteklemiyorsa indirmeler normal İndirilenler klasörüne gider.</p>
+        <div class="backup-row">
+          <button class="btn btn-primary sm" id="btn-dl-folder-pick"><i data-lucide="folder-open"></i> İndirme Klasörü Seç</button>
+          <button class="btn btn-ghost sm" id="btn-dl-folder-reset"><i data-lucide="rotate-ccw"></i> Klasörü Sıfırla</button>
+          <output id="dl-folder-name" class="muted">Klasör seçilmedi</output>
+        </div>
+        <div class="settings-divider"></div>
+        <p class="sidebar-label">Depolama güvencesi</p>
+        <p class="hint-text" style="text-align:left">Tarayıcı yer açmak için indirilen sesleri kendiliğinden silebilir. Kalıcı depolama izni verirsen bu veri korunur; kota dolmaya yakınsa indirme öncesi uyarı çıkar.</p>
+        <div class="backup-row">
+          <button class="btn btn-ghost sm" id="btn-storage-persist"><i data-lucide="shield-check"></i> Kalıcı depolama iste</button>
+          <output id="dl-storage-note" class="muted">Kontrol ediliyor…</output>
+        </div>
+        <div class="settings-divider"></div>
+        <p class="sidebar-label">Yedek al · geri yükle</p>
+        <p class="hint-text" style="text-align:left">Beğeniler, çalma listeleri, kütüphane, indirilenler, dinleme istatistikleri ve tüm ayarlar tek bir JSON dosyasına yazılır. Yerel ses dosyalarının kendisi (mp3/m4a) dosyaya girmez; yalnız kayıtları taşınır.</p>
+        <div class="backup-row">
+          <button class="btn btn-primary sm" id="btn-backup-export"><i data-lucide="download"></i> Yedek al (.json)</button>
+          <button class="btn btn-ghost sm" id="btn-backup-import"><i data-lucide="upload"></i> Yedekten geri yükle</button>
+          <input type="file" id="backup-file" accept="application/json,.json" hidden />
+        </div>
+        <div class="settings-divider"></div>
+        <p class="sidebar-label">Taşınabilir biçimler</p>
+        <p class="hint-text" style="text-align:left">M3U başka oynatıcılara (VLC, foobar2000, telefon müzik uygulamaları) aktarılabilir; CSV tablo/e-tablo içindir. Apple Music kitaplığını (Library.xml) içe aktarırsan parçalar YouTube'da aranıp yeni bir liste oluşturulur.</p>
+        <div class="backup-row">
+          <button class="btn btn-ghost sm" id="btn-export-m3u"><i data-lucide="list-video"></i> M3U indir</button>
+          <button class="btn btn-ghost sm" id="btn-export-csv"><i data-lucide="table"></i> CSV indir</button>
+          <button class="btn btn-ghost sm" id="btn-apple-import"><i data-lucide="music"></i> Apple Music XML</button>
+          <input type="file" id="apple-file" accept=".xml,application/xml,text/xml" hidden />
+        </div>
+        <div class="backup-stats" id="backup-stats"></div>
+        <p class="hint-text backup-note" id="backup-note">Geri yükleme mevcut verilerin üzerine <b>ekler</b>; aynı parçalar ve listeler tekrar oluşturulmaz.</p>
+      </div>
+      </section>
+
+      <section class="set-panel" data-panel="account" role="tabpanel" aria-label="YouTube API anahtarı">
+      <label class="field-label" for="api-key">YouTube Data API v3 anahtarı</label>
+      <div class="input-row">
+        <input type="password" id="api-key" placeholder="AIza..." autocomplete="off" spellcheck="false" />
+        <button class="icon-btn" id="btn-toggle-key" title="Göster/gizle"><i data-lucide="eye"></i></button>
+      </div>
+      <div class="flex gap-2 mt-3">
+        <button class="btn btn-primary" id="btn-save-key"><i data-lucide="check"></i> Kaydet</button>
+        <button class="btn btn-ghost" id="btn-clear-key"><i data-lucide="trash-2"></i> Kaldır</button>
+      </div>
+
+      <ul class="help-list">
+        <li>Anahtar <code>localStorage</code>'da tutulur, hiçbir yere gönderilmez.</li>
+        <li>Google Cloud Console → YouTube Data API v3 → Anahtar kısıtlamaları bölümünde anahtarı <b>HTTP referrer</b> ile kısıtlaman önerilir.</li>
+        <li>Anahtar yokken de arama çalışır: sonuçlar Piped/Invidious topluluk örneklerinden gelir (daha sınırlı, süre bilgisi eksik olabilir).</li>
+      </ul>
+
+      <div class="settings-divider"></div>
+
+      <p class="sidebar-label">Kendi örnek sunucun <span class="muted">(isteğe bağlı)</span></p>
+      <p class="hint-text" style="text-align:left">Topluluk örnekleri zamanla kapanır. Kendi Invidious veya Piped API adresini eklersen ses ve arama istekleri önce oraya gider. Adres yalnız bu cihazda saklanır, hiçbir sunucuya gönderilmez. Adresin kökünü yaz (alt dizin yolu desteklenmez).</p>
+      <div class="input-row">
+        <input type="url" id="yt-custom-host" placeholder="https://invidious.example.com" autocomplete="off" spellcheck="false" />
+        <button class="btn btn-primary" id="btn-yt-custom-save"><i data-lucide="plus"></i> Ekle</button>
+      </div>
+      <div class="yt-custom-list" id="yt-custom-list"></div>
+      <div class="backup-row">
+        <button class="btn btn-ghost sm" id="btn-yt-custom-reset"><i data-lucide="rotate-ccw"></i> Kendi adreslerimi kaldır</button>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <p class="sidebar-label">Oynatma sağlığı</p>
+      <p class="hint-text" style="text-align:left">Son ses çözümlemelerinin ve sağlayıcıların cihazda tutulan özeti. Dışarıya hiçbir şey gönderilmez; “Şimdi test et” örnekleri tek tek sınar.</p>
+      <div class="yt-health" id="yt-health"></div>
+      <div class="backup-row">
+        <button class="btn btn-ghost sm" id="btn-yt-health-refresh"><i data-lucide="activity"></i> Şimdi test et</button>
+        <span class="muted" id="yt-health-note"></span>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      </section>
+
+      <!-- ===== TEMALAR ===== -->
+      <section class="set-panel" data-panel="themes" role="tabpanel" aria-label="Temalar">
+      <div class="settings-group">
+        <p class="sidebar-label">Tema seç</p>
+        <p class="hint-text" style="margin:0 0 10px;text-align:left">Hazır bir tema seç ya da aşağıdan kendi temanı oluştur. Seçim bu cihazda saklanır.</p>
+        <div class="theme-grid" id="theme-grid">
+          <button class="theme-chip" data-theme="neon" title="Neon Aura">
+            <span class="sw sw-neon"></span>Neon Aura
+          </button>
+          <button class="theme-chip" data-theme="spotify" title="Spotify Classic">
+            <span class="sw sw-spotify"></span>Spotify Classic
+          </button>
+          <button class="theme-chip" data-theme="oled" title="OLED Black">
+            <span class="sw sw-oled"></span>OLED Black
+          </button>
+          <button class="theme-chip" data-theme="sunset" title="Retro Sunset">
+            <span class="sw sw-sunset"></span>Retro Sunset
+          </button>
+          <button class="theme-chip" data-theme="cyber" title="Cyber Yellow / Amber">
+            <span class="sw sw-cyber"></span>Cyber Yellow
+          </button>
+          <button class="theme-chip" data-theme="flare" title="Neon Orange / Sunset Flare">
+            <span class="sw sw-flare"></span>Neon Orange
+          </button>
+          <button class="theme-chip" data-theme="vaporwave" title="Vaporwave — pembe, mor, turkuaz">
+            <span class="sw sw-vaporwave"></span>Vaporwave
+          </button>
+          <button class="theme-chip" data-theme="cyberpunk" title="Cyberpunk — magenta & elektrik mavisi">
+            <span class="sw sw-cyberpunk"></span>Cyberpunk
+          </button>
+          <button class="theme-chip" data-theme="amethyst" title="Amethyst — derin mor, lacivert, soft pink">
+            <span class="sw sw-amethyst"></span>Amethyst
+          </button>
+          <button class="theme-chip" data-theme="ocean" title="Deep Ocean — koyu lacivert, teal, soft cyan">
+            <span class="sw sw-ocean"></span>Deep Ocean
+          </button>
+          <button class="theme-chip" data-theme="sakura" title="Sakura Pink — açık pembe, soft mor, beyaz">
+            <span class="sw sw-sakura"></span>Sakura Pink
+          </button>
+        </div>
+      </div>
+
+      <!-- ===== TEMA STÜDYOSU (kendi temanı oluştur) ===== -->
+      <div class="tb">
+        <p class="sidebar-label">Kendi temanı oluştur</p>
+        <div class="tb-grid">
+          <label class="tb-field">Tema adı
+            <input type="text" id="tb-name" maxlength="22" placeholder="Gece Mavisi" autocomplete="off" />
+          </label>
+          <label class="tb-field">Arka plan
+            <input type="color" id="tb-bg" value="#0b1220" aria-label="Tema arka plan rengi" />
+          </label>
+          <label class="tb-field">Vurgu
+            <input type="color" id="tb-accent" value="#38bdf8" aria-label="Tema vurgu rengi" />
+          </label>
+          <label class="tb-field">İkincil
+            <input type="color" id="tb-accent2" value="#a855f7" aria-label="Tema ikincil rengi" />
+          </label>
+        </div>
+        <div class="tb-actions">
+          <button class="btn btn-primary sm" id="btn-tb-save"><i data-lucide="plus"></i> Temayı kaydet</button>
+          <button class="btn btn-ghost sm" id="btn-tb-reset"><i data-lucide="rotate-ccw"></i> Sıfırla</button>
+        </div>
+        <p class="hint-text" style="margin:10px 0 0;text-align:left">Kaydettiğin tema listede “Kendi temaların” altında görünür; <b>×</b> ile silebilirsin.</p>
+      </div>
+      </section>
+
+      <!-- ===== GÖRÜNÜM İNCE AYARLARI (temaya dokunmadan) ===== -->
+      <section class="set-panel is-active" data-panel="look" role="tabpanel" aria-label="Görünüm">
+      <div class="settings-group" id="appearance-group">
+        <p class="sidebar-label">Görünüm</p>
+        <div class="ap-row">
+          <div class="ap-head"><span>Söz yazı boyutu</span><output id="ap-lysz-val">21px</output></div>
+          <input type="range" id="ap-lysz" min="14" max="26" step="1" value="21" aria-label="Söz yazı boyutu">
+        </div>
+        <div class="ap-row">
+          <div class="ap-head"><span>Aktif söz vurgusu</span></div>
+          <div class="chip-row" id="ap-lystyle">
+            <button type="button" class="chip is-active" data-lys="glow">Vurgulu</button>
+            <button type="button" class="chip" data-lys="bar">Çizgili</button>
+            <button type="button" class="chip" data-lys="sade">Sade</button>
+          </div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-head"><span>Oynatıcı yoğunluğu</span></div>
+          <div class="chip-row" id="ap-density">
+            <button type="button" class="chip is-active" data-den="normal">Normal</button>
+            <button type="button" class="chip" data-den="compact">Kompakt</button>
+          </div>
+        </div>
+        <p class="hint-text" style="margin-top:10px;text-align:left">Bu ayarlar temadan bağımsızdır; seçtiğin tema ne olursa olsun uygulanır ve bu cihazda saklanır.</p>
+      </div>
+
+      <!-- ===== ARKA PLAN FOTOĞRAFI ===== -->
+      <div class="settings-group" id="bg-group">
+        <p class="sidebar-label">Arka plan fotoğrafı</p>
+        <div class="bg-row">
+          <button class="btn btn-ghost sm" id="btn-bg-pick"><i data-lucide="image-plus"></i> Fotoğraf seç</button>
+          <button class="btn btn-ghost sm" id="btn-bg-clear"><i data-lucide="trash-2"></i> Kaldır</button>
+          <output id="bg-state" class="muted">Yok</output>
+        </div>
+        <div class="bg-preview" id="bg-preview" hidden aria-label="Arka plan önizleme"></div>
+        <div class="ap-sub">
+          <label>Bulanıklık <input type="range" id="bg-blur" min="0" max="30" step="1" value="14" aria-label="Arka plan bulanıklığı" /></label>
+          <label>Karartma <input type="range" id="bg-dim" min="0" max="90" step="2" value="55" aria-label="Arka plan karartması" /></label>
+        </div>
+        <input type="file" id="bg-input" accept="image/*" hidden />
+        <p class="hint-text" style="margin-top:10px;text-align:left">Fotoğraf cihazında kalır (yüklenmez), 1600 px'e küçültülüp saklanır. Tema rengiyle karıştırılır; okunabilirlik için karartmayı artırabilirsin.</p>
+      </div>
+      </section>
+
+      <section class="set-panel" data-panel="keys" role="tabpanel" aria-label="Klavye kısayolları">
+      <div class="settings-group" id="kbd-group">
+        <div class="kbd-head">
+          <p class="sidebar-label">Klavye kısayolları</p>
+          <span class="kbd-badge"><i data-lucide="monitor"></i> PC</span>
+        </div>
+        <p class="hint-text" style="text-align:left">Bilgisayarda, yazı alanları dışında ve açık modal yokken çalışır. Her yerden <kbd>?</kbd> ile bu rehbere dönebilirsin.</p>
+        <div class="kbd-grid">
+          <div class="kbd-row"><span>Çal / duraklat</span><span class="kbd-keys"><kbd>Space</kbd><kbd>K</kbd></span></div>
+          <div class="kbd-row"><span>Sonraki parça</span><span class="kbd-keys"><kbd>N</kbd></span></div>
+          <div class="kbd-row"><span>Önceki parça</span><span class="kbd-keys"><kbd>P</kbd></span></div>
+          <div class="kbd-row"><span>5 sn geri / ileri</span><span class="kbd-keys"><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="kbd-row"><span>15 sn geri / ileri</span><span class="kbd-keys"><kbd>Shift</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="kbd-row"><span>Ses seviyesi</span><span class="kbd-keys"><kbd>↑</kbd><kbd>↓</kbd></span></div>
+          <div class="kbd-row"><span>Sessize al / aç</span><span class="kbd-keys"><kbd>M</kbd></span></div>
+          <div class="kbd-row"><span>Sözler paneli</span><span class="kbd-keys"><kbd>L</kbd></span></div>
+          <div class="kbd-row"><span>Tam oynatıcı</span><span class="kbd-keys"><kbd>F</kbd></span></div>
+          <div class="kbd-row"><span>Çalma sırası</span><span class="kbd-keys"><kbd>Q</kbd></span></div>
+          <div class="kbd-row"><span>Karıştır</span><span class="kbd-keys"><kbd>S</kbd></span></div>
+          <div class="kbd-row"><span>Tekrar modu</span><span class="kbd-keys"><kbd>R</kbd></span></div>
+          <div class="kbd-row"><span>Ekolayzır</span><span class="kbd-keys"><kbd>E</kbd></span></div>
+          <div class="kbd-row"><span>Arama</span><span class="kbd-keys"><kbd>/</kbd><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
+          <div class="kbd-row"><span>Görünümler (Keşfet → Son çalınanlar)</span><span class="kbd-keys"><kbd>1</kbd><kbd>…</kbd><kbd>6</kbd></span></div>
+          <div class="kbd-row"><span>Bu rehber</span><span class="kbd-keys"><kbd>?</kbd></span></div>
+          <div class="kbd-row"><span>Kapat (oynatıcı / modal)</span><span class="kbd-keys"><kbd>Esc</kbd></span></div>
+        </div>
+      </div>
+
+      <div class="settings-divider"></div>
+      <button class="btn btn-ghost sm" id="btn-tour-restart"><i data-lucide="compass"></i> Tanıtım turunu tekrar başlat</button>
+      </section>
+
+      <section class="set-panel" data-panel="play" role="tabpanel" aria-label="Oynatma">
+      <div class="settings-group">
+        <p class="sidebar-label">Çalma davranışı</p>
+        <div class="ap-row">
+          <div class="ap-head"><span>Akıllı crossfade</span></div>
+          <div class="chip-row" id="ap-xf">
+            <button type="button" class="chip" data-xf="off">Kapalı</button>
+            <button type="button" class="chip" data-xf="2">2 sn</button>
+            <button type="button" class="chip is-active" data-xf="3">3 sn</button>
+            <button type="button" class="chip" data-xf="5">5 sn</button>
+          </div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-head"><span>Görselleştirici</span></div>
+          <div class="chip-row" id="ap-viz">
+            <button type="button" class="chip is-active" data-viz="on">Açık</button>
+            <button type="button" class="chip" data-viz="off">Kapalı</button>
+          </div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-head"><span>Uyku zamanlayıcısı</span></div>
+          <div class="chip-row sleep-row" id="sleep-row" role="group" aria-label="Uyku zamanlayıcısı">
+            <button type="button" class="chip is-active" data-sleep="off">Kapalı</button>
+            <button type="button" class="chip" data-sleep="15">15 dk</button>
+            <button type="button" class="chip" data-sleep="30">30 dk</button>
+            <button type="button" class="chip" data-sleep="45">45 dk</button>
+            <button type="button" class="chip" data-sleep="60">60 dk</button>
+            <button type="button" class="chip" data-sleep="90">90 dk</button>
+            <button type="button" class="chip" data-sleep="end">Parça sonunda</button>
+          </div>
+          <p class="sleep-state" id="sleep-state">Kapalı — süre seçince çalma kendiliğinden durur.</p>
+        </div>
+      </div>
+
+      <!-- ===== EKOLAYZIR ===== -->
+      <div class="settings-group" id="eq-group">
+        <p class="sidebar-label">Ekolayzır</p>
+        <div class="eq-top">
+          <span class="hint-text" id="eq-status">Açık · yerel dosyalarda geçerli</span>
+          <button class="btn btn-ghost is-active" id="eq-on" aria-pressed="true"><i data-lucide="power"></i> <span>Açık</span></button>
+        </div>
+        <div class="eq-presets" id="eq-presets">
+          <button class="chip is-active" data-eqp="flat">Düz</button>
+          <button class="chip" data-eqp="pop">Pop</button>
+          <button class="chip" data-eqp="rock">Rock</button>
+          <button class="chip" data-eqp="jazz">Caz</button>
+          <button class="chip" data-eqp="electronic">Elektronik</button>
+          <button class="chip" data-eqp="bass">Bass Güçlendir</button>
+          <button class="chip" data-eqp="vocal">Vokal</button>
+        </div>
+        <div class="ap-row">
+          <div class="ap-head"><span>YouTube ekolayzırı</span></div>
+          <div class="chip-row" id="eq-yt" role="group" aria-label="YouTube ekolayzırı">
+            <button type="button" class="chip is-active" data-ytq="on">Açık</button>
+            <button type="button" class="chip" data-ytq="off">Kapalı</button>
+          </div>
+          <p class="hint-text" style="text-align:left;margin:6px 0 0">Akış tarayıcı tarafından kısıtlanırsa (CORS) ekolayzır otomatik devre dışı kalır; ses normal çalmaya devam eder.</p>
+        </div>
+        <div class="eq-bands" id="eq-bands"></div>
+        <p class="hint-text" style="margin-top:10px;text-align:left">Preset seç ya da bantları kendin kaydır — seçim bu cihazda saklanır. EQ yerel dosyalarda (mp3/m4a) etkilidir; YouTube parçaları tarayıcı kısıtı nedeniyle ekolayzırdan geçmez.</p>
+      </div>
+      </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ÇOKLU SEÇİM ÇUBUĞU ============ -->
+  <div class="selbar" id="selbar" hidden>
+    <span id="selbar-count">Parça seç</span>
+    <div class="selbar-actions">
+      <button class="btn btn-ghost" id="selbar-all"><i data-lucide="list-checks"></i> Tümünü seç</button>
+      <button class="btn btn-ghost" id="selbar-queue" disabled title="Seçilenleri çalma sırasının sonuna ekle"><i data-lucide="list-plus"></i> Sıraya ekle</button>
+      <button class="btn btn-ghost" id="selbar-like" disabled title="Seçilenleri beğenilere ekle"><i data-lucide="heart"></i> Beğen</button>
+      <button class="btn btn-ghost text-red" id="selbar-del" disabled title="Seçilenleri listeden kaldır"><i data-lucide="trash-2"></i> Sil</button>
+      <button class="btn btn-ghost" id="selbar-clear"><i data-lucide="x"></i> Temizle</button>
+      <button class="btn btn-primary" id="selbar-add" disabled><i data-lucide="list-video"></i> Listeye ekle</button>
+    </div>
+  </div>
+
+  <!-- ============ BLEND (arkadaşla ortak liste) ============ -->
+  <div class="modal" id="blend-modal" hidden>
+    <div class="modal-card blend-card" role="dialog" aria-label="Blend">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="users-round"></i> Blend</h2>
+          <p>Arkadaşınla müzik zevkini karşılaştır: davet kodunu paylaş, onun kodunu yapıştır — uyum skorunuz ve sırayla karışmış ortak listeniz hazır.</p>
+        </div>
+        <button class="icon-btn" data-close="blend-modal"><i data-lucide="x"></i></button>
+      </header>
+
+      <div class="blend-steps">
+        <div class="blend-step">
+          <div class="blend-step-head"><b>1 · Davet kodun</b><span class="muted" id="blend-my-meta"></span></div>
+          <div class="input-row">
+            <input type="text" id="blend-my-code" readonly aria-label="Blend davet kodun" />
+            <button class="btn btn-ghost" id="blend-copy"><i data-lucide="copy"></i> Kopyala</button>
+          </div>
+          <p class="hint-text">Kod yalnız beğendiğin, kaydettiğin ve çaldığın parçaların adlarını taşır; hesap ya da sunucu gerekmez.</p>
+        </div>
+        <div class="blend-step">
+          <div class="blend-step-head"><b>2 · Arkadaşının kodu</b></div>
+          <div class="input-row">
+            <input type="text" id="blend-their-code" placeholder="FWB1.… kodunu buraya yapıştır" autocomplete="off" spellcheck="false" aria-label="Arkadaşının blend kodu" />
+            <button class="btn btn-primary" id="blend-go"><i data-lucide="sparkles"></i> Blend oluştur</button>
+          </div>
+          <p class="hint-text" id="blend-status">İki cihazda da aynı sürümde çalışır; internet gerekmez.</p>
+        </div>
+      </div>
+
+      <div class="blend-result" id="blend-result" hidden>
+        <div class="blend-score-card">
+          <div class="blend-score-ring" id="blend-ring"><span id="blend-score">0%</span></div>
+          <div class="blend-score-copy">
+            <b id="blend-headline">Müzik zevkiniz %0 uyumlu</b>
+            <span class="muted" id="blend-shared"></span>
+            <div class="blend-badges" id="blend-badges"></div>
+          </div>
+        </div>
+        <div class="blend-list-head">
+          <b>Blend listesi</b>
+          <span class="muted" id="blend-list-meta"></span>
+          <div class="flex gap-2">
+            <button class="btn btn-ghost sm" id="blend-play"><i data-lucide="play"></i> Çal</button>
+            <button class="btn btn-primary sm" id="blend-save"><i data-lucide="list-plus"></i> Listelerime kaydet</button>
+          </div>
+        </div>
+        <div class="blend-tracks" id="blend-tracks"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ÇALMA LİSTESİ SEÇİCİ ============ -->
+  <div class="modal" id="picker-modal" hidden>
+    <div class="modal-card" role="dialog" aria-label="Çalma listesine ekle">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="list-video"></i> Çalma listesine ekle</h2>
+          <p id="picker-title">Parça</p>
+        </div>
+        <button class="icon-btn" data-close="picker-modal"><i data-lucide="x"></i></button>
+      </header>
+      <div class="picker-list" id="picker-list"></div>
+      <div class="input-row mt-3">
+        <input type="text" id="picker-new" placeholder="Yeni liste adı…" autocomplete="off" />
+        <button class="btn btn-primary" id="btn-picker-create"><i data-lucide="plus"></i> Oluştur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ DIŞA / İÇE AKTARMA ============ -->
+  <div class="modal" id="export-modal" hidden>
+    <div class="modal-card export-card" role="dialog" aria-label="Dışa aktar">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="download"></i> Dışa aktar</h2>
+          <p>JSON olarak kaydet; başka cihazda içe aktararak geri getir.</p>
+        </div>
+        <button class="icon-btn" data-close="export-modal"><i data-lucide="x"></i></button>
+      </header>
+
+      <div class="choice-list" id="export-scope">
+        <label class="choice">
+          <input type="radio" name="export-scope" value="all" checked />
+          <span><strong>Hepsi</strong><small>Çalma listeleri + kütüphane (YouTube parçaları ve yerel dosya bilgileri)</small></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="export-scope" value="playlists" />
+          <span><strong>Sadece çalma listeleri</strong><small>Seçilen şarkıların olduğu tüm listeler</small></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="export-scope" value="library" />
+          <span><strong>Sadece kütüphane</strong><small>İndirilen/yüklenen bütün şarkılar</small></span>
+        </label>
+      </div>
+
+      <div class="flex gap-2 mt-3">
+        <button class="btn btn-primary" id="btn-export-go"><i data-lucide="download"></i> JSON indir</button>
+        <button class="btn btn-ghost" data-close="export-modal">Vazgeç</button>
+      </div>
+      <p class="hint-text">Yerel dosyaların ses verisi JSON'a yazılmaz; içe aktarımda bu cihazda olmayan dosyalar atlanır ve sayı olarak bildirilir.</p>
+    </div>
+  </div>
+  <input type="file" id="import-input" accept="application/json,.json" hidden />
+
+  <!-- ============ YOUTUBE ÇALMA LİSTESİ İÇE AKTARMA ============ -->
+  <div class="modal" id="ytimport-modal" hidden>
+    <div class="modal-card" role="dialog" aria-label="YouTube listesini içe aktar">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="youtube"></i> YouTube listesini içe aktar</h2>
+          <p>Çalma listesi bağlantısını yapıştır; parçalar seçilsin, sonra kütüphaneye veya bir listeye eklensin.</p>
+        </div>
+        <button class="icon-btn" data-close="ytimport-modal"><i data-lucide="x"></i></button>
+      </header>
+
+      <div class="input-row">
+        <input type="url" id="yt-import-url" placeholder="https://www.youtube.com/playlist?list=PL…" autocomplete="off" spellcheck="false" />
+        <button class="btn btn-primary" id="btn-yt-import-go"><i data-lucide="cloud-download"></i> Getir</button>
+      </div>
+
+      <div class="state-box" id="yt-import-state" hidden></div>
+
+      <div class="imp-progress" id="yt-import-progress" hidden aria-live="polite">
+        <div class="imp-bar"><span id="yt-imp-bar" style="width:0%"></span></div>
+        <div class="imp-meta"><b id="yt-imp-pct">0%</b><span id="yt-imp-n">0 parça</span></div>
+      </div>
+
+      <div class="picker-list" id="yt-import-list"></div>
+
+      <div class="flex gap-2 mt-3">
+        <button class="btn btn-primary" id="btn-yt-imp-lib" disabled><i data-lucide="library"></i> Kütüphaneye ekle</button>
+        <button class="btn btn-ghost" id="btn-yt-imp-pl" disabled><i data-lucide="list-video"></i> Çalma listesine ekle</button>
+        <span class="muted" id="yt-import-count" style="margin-left:auto;align-self:center;font-size:12.5px"></span>
+      </div>
+      <p class="hint-text">Bağlantı hem <b>playlist?list=…</b> hem de <b>watch?v=…&list=…</b> biçiminde olabilir. Sonuçlar YouTube Data API anahtarınla çekilir.</p>
+    </div>
+  </div>
+
+  <!-- ============ SPOTIFY ÇALMA LİSTESİ AKTARMA ============ -->
+  <div class="modal" id="spotify-modal" hidden>
+    <div class="modal-card" role="dialog" aria-label="Spotify listesini aktar">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="music"></i> Spotify listesini aktar</h2>
+          <p>Herkese açık bir Spotify çalma listesi bağlantısı yapıştır; şarkılar YouTube'da aranıp yeni bir FadeWave listesi oluşturulur.</p>
+        </div>
+        <button class="icon-btn" data-close="spotify-modal"><i data-lucide="x"></i></button>
+      </header>
+
+      <div class="input-row">
+        <input type="url" id="spotify-url" placeholder="https://open.spotify.com/playlist/37i9dQ…" autocomplete="off" spellcheck="false" />
+        <button class="btn btn-primary" id="btn-spotify-go"><i data-lucide="cloud-download"></i> Aktar</button>
+      </div>
+
+      <div class="state-box" id="spotify-state" hidden></div>
+
+      <div class="imp-progress" id="spotify-progress" hidden aria-live="polite">
+        <div class="imp-bar"><span id="spotify-bar" style="width:0%"></span></div>
+        <div class="imp-meta"><b id="spotify-pct">0%</b><span id="spotify-note">0 / 0</span></div>
+      </div>
+
+      <div class="backup-row" id="spotify-actions" hidden>
+        <button class="btn btn-ghost sm" id="btn-spotify-resume"><i data-lucide="play"></i> Kaldığın yerden devam et</button>
+        <button class="btn btn-ghost sm" id="btn-spotify-cancel"><i data-lucide="square"></i> Aktarımı durdur</button>
+        <span class="muted" id="spotify-job-note"></span>
+      </div>
+
+      <p class="hint-text">Spotify hesabı veya API anahtarı gerekmez; liste herkese açık olmalıdır. Eşleşen şarkılar bulundukça listeye yazılır: aktarım yarıda kalırsa liste kaybolmaz, kaldığın yerden devam edebilirsin.</p>
+    </div>
+  </div>
+
+  <!-- ============ SÖZ ARA (ELLE) MODALI ============ -->
+  <div class="modal" id="lyrics-modal" hidden>
+    <div class="modal-card" role="dialog" aria-label="Şarkı sözlerini elle ara">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="search"></i> Şarkı sözlerini ara</h2>
+          <p id="lym-target">Sanatçı ve şarkıyı elle yaz; bulunan sözler bu parçaya eşlenip kaydedilir.</p>
+        </div>
+        <button class="icon-btn" data-close="lyrics-modal"><i data-lucide="x"></i></button>
+      </header>
+
+      <form id="lym-form">
+        <label class="field-label" for="lym-artist">Sanatçı adı</label>
+        <div class="input-row">
+          <input type="text" id="lym-artist" placeholder="örn. Alan Walker" autocomplete="off" />
+        </div>
+        <label class="field-label" for="lym-title" style="margin-top:12px">Şarkı adı</label>
+        <div class="input-row">
+          <input type="text" id="lym-title" placeholder="örn. Faded" autocomplete="off" />
+          <button class="btn btn-primary" type="submit"><i data-lucide="search"></i> Ara</button>
+        </div>
+      </form>
+
+      <div class="ly-modal-results" id="lym-results"></div>
+      <p class="hint-text mt-3" id="lym-note">Sonuçlara tıklayarak sözü bu parçaya eşleyebilirsin. Zaman damgalı (LRC) sözler tıklanabilir olur.</p>
+    </div>
+  </div>
+
+  <!-- ============ TANITIM TURU ============ -->
+  <div class="tour" id="tour" hidden>
+    <div class="tour-hole" id="tour-hole" aria-hidden="true"></div>
+    <div class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+      <div class="tour-head">
+        <span class="tour-step" id="tour-step">1 / 5</span>
+        <button class="icon-btn sm" id="tour-skip" title="Turu atla" aria-label="Turu atla"><i data-lucide="x"></i></button>
+      </div>
+      <h3 id="tour-title">FadeWave'e hoş geldin</h3>
+      <p id="tour-body">Kısa bir tur: arama, kütüphane, sözler ve ayarlar.</p>
+      <div class="tour-foot">
+        <button class="btn btn-ghost sm" id="tour-back">Geri</button>
+        <button class="btn btn-primary sm" id="tour-next">İleri</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FADEWAVE WRAPPED / İSTATİSTİKLER ============ -->
+  <div class="modal" id="stats-modal" hidden>
+    <div class="modal-card stats-card" role="dialog" aria-label="FadeWave Wrapped">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="bar-chart-3"></i> FadeWave Wrapped</h2>
+          <p>Bu cihazdaki dinleme özetin: günlük ve haftalık süre, en çok dinlediklerin ve tür dağılımın.</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-ghost sm" id="btn-stats-reset" title="Tüm istatistikleri sil"><i data-lucide="trash-2"></i> Sıfırla</button>
+          <button class="icon-btn" data-close="stats-modal"><i data-lucide="x"></i></button>
+        </div>
+      </header>
+      <div id="stats-body"></div>
+    </div>
+  </div>
+
+  <!-- ============ UYGULAMA İÇİ AD DİYALOĞU (yeniden adlandır / oluştur) ============ -->
+  <div class="modal" id="name-modal" hidden>
+    <div class="modal-card name-card" role="dialog" aria-label="Liste adı">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="pencil" id="name-icon"></i> <span id="name-title">Listeyi yeniden adlandır</span></h2>
+          <p>Ad bu cihazda saklanır; Enter ile onayla, Esc ile vazgeç.</p>
+        </div>
+        <button class="icon-btn" data-close="name-modal"><i data-lucide="x"></i></button>
+      </header>
+      <form id="name-form" autocomplete="off">
+        <label class="field-label" for="name-input" id="name-label">Liste adı</label>
+        <div class="input-row">
+          <input type="text" id="name-input" maxlength="60" placeholder="Örn. Gece Listesi" autocomplete="off" spellcheck="false" />
+          <button class="btn btn-primary" type="submit" id="name-ok"><span id="name-ok-label">Kaydet</span></button>
+        </div>
+      </form>
+      <div class="flex gap-2 mt-3">
+        <button class="btn btn-ghost" id="name-cancel" type="button">Vazgeç</button>
+        <span class="muted" style="align-self:center;font-size:12.5px">Esc: kapat · Enter: onayla</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ YEREL PARÇA BİLGİLERİ (kalıcı düzenleme) ============ -->
+  <div class="modal" id="meta-modal" hidden>
+    <div class="modal-card name-card" role="dialog" aria-label="Parça bilgileri">
+      <header class="modal-head">
+        <div>
+          <h2><i data-lucide="pencil"></i> Parça bilgilerini düzenle</h2>
+          <p>Yerel dosyanın görünen adı ve sanatçısı bu cihazda kalıcı olarak saklanır (dosya adı değişmez).</p>
+        </div>
+        <button class="icon-btn" data-close="meta-modal"><i data-lucide="x"></i></button>
+      </header>
+      <form id="meta-form" autocomplete="off">
+        <label class="field-label" for="meta-title">Şarkı adı</label>
+        <div class="input-row">
+          <input type="text" id="meta-title" maxlength="90" placeholder="Örn. Gece Yolculuğu" autocomplete="off" spellcheck="false" />
+        </div>
+        <label class="field-label" for="meta-artist" style="margin-top:12px">Sanatçı</label>
+        <div class="input-row">
+          <input type="text" id="meta-artist" maxlength="90" placeholder="Örn. Bilinmeyen sanatçı" autocomplete="off" spellcheck="false" />
+          <button class="btn btn-primary" type="submit" id="meta-save">Kaydet</button>
+        </div>
+      </form>
+      <div class="flex gap-2 mt-3">
+        <button class="btn btn-ghost" id="meta-cancel" type="button">Vazgeç</button>
+        <span class="muted" style="align-self:center;font-size:12.5px">Enter: kaydet · Esc: vazgeç</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ UYGULAMA İÇİ ONAY (silme) — native confirm yerine ============ -->
+  <div class="modal" id="confirm-modal" hidden>
+    <div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <div class="confirm-icon" id="confirm-icon"><i data-lucide="alert-triangle"></i></div>
+      <h2 class="confirm-title" id="confirm-title">Emin misin?</h2>
+      <p class="confirm-text" id="confirm-text"></p>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" id="confirm-cancel" type="button">Vazgeç</button>
+        <button class="btn btn-primary danger" id="confirm-ok" type="button">Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tek şarkı indirme ilerlemesi (yüzde çubuğu) -->
+  <div class="dl-prog" id="dl-prog" hidden aria-live="polite">
+    <div class="dl-prog-top"><b class="dl-prog-title" id="dl-prog-title">İndiriliyor…</b><span id="dl-prog-pct">0%</span></div>
+    <div class="dl-prog-bar"><i id="dl-prog-fill"></i></div>
+    <span class="dl-prog-note" id="dl-prog-note"></span>
+  </div>
+
+  <!-- Bildirimler -->
+  <!-- Offline indirme çubuğu: hangi görünümde olursan ol görünür -->
+  <div class="off-job" id="off-job" hidden aria-live="polite">
+    <i data-lucide="hard-drive-download" class="off-job-ico" aria-hidden="true"></i>
+    <div class="off-job-body">
+      <div class="off-job-line"><b id="off-job-txt">0 / 0</b><span id="off-job-note">Hazırlanıyor…</span></div>
+      <div class="off-job-bar"><i id="off-job-fill"></i></div>
+    </div>
+    <button class="icon-btn sm" id="off-job-pause" title="Duraklat" aria-label="Duraklat"><i data-lucide="pause"></i></button>
+    <button class="icon-btn sm" id="off-job-cancel" title="İptal" aria-label="İptal"><i data-lucide="x"></i></button>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <!-- İkonlar açılışta gerekli; PeerJS ve QR üretici yalnız Connect ekranında
+       kullanıldığı için js/09-connect.js içinde isteğe bağlı yükleniyor (açılışta
+       ~150 KB daha az script derlenir). -->
+  <script src="lucide.min.js"></script>
+  <script src="js/pip.js?v=76"></script>
+  <script src="js/01-core.js?v=76"></script>
+  <script src="js/02-youtube.js?v=76"></script>
+  <script src="js/03-player.js?v=76"></script>
+  <script src="js/04-queue-lists.js?v=76"></script>
+  <script src="js/05-library.js?v=76"></script>
+  <script src="js/06-discover.js?v=76"></script>
+  <script src="js/07-lyrics.js?v=76"></script>
+  <script src="js/08-themes.js?v=76"></script>
+  <script src="js/09-connect.js?v=76"></script>
+  <script src="js/10-lists-ui.js?v=76"></script>
+  <script src="js/11-modals-settings.js?v=76"></script>
+  <script src="js/12-views.js?v=76"></script>
+  <script src="js/13-stats.js?v=76"></script>
+  <script src="js/14-appearance.js?v=76"></script>
+  <script src="js/16-room.js?v=76"></script>
+  <script src="js/17-smart.js?v=76"></script>
+  <script src="js/18-extras.js?v=76"></script>
+  <script src="js/19-audio-yt.js?v=76"></script>
+  <script src="js/20-wakelock.js?v=76"></script>
+  <script src="js/21-save-engine.js?v=76"></script>
+  <script src="js/22-blend.js?v=76"></script>
+  <script src="js/99-init.js?v=76"></script>
+</body>
+</html>
